@@ -162,9 +162,11 @@ var _ = Describe("Dependency Opt-In Metric Tests", Ordered, func() {
 			removeCRDAndWaitForOperatorRestart(nhcCRDName)
 		}
 
-		reconcileStart := time.Now()
 		touchHCO()
-		waitForReconcileSucceeded(reconcileStart)
+		// The assertions below wait for the dependency gauges themselves. Do not
+		// make this metric test depend on a fresh ReconcileSucceeded Event: Events
+		// are aggregated by the API server and their series timestamp is not a
+		// reliable lifecycle barrier across a CRD-triggered operator restart.
 	})
 
 	AfterAll(func() {
@@ -196,10 +198,8 @@ var _ = Describe("Dependency Opt-In Metric Tests", Ordered, func() {
 
 	It("should emit dependency_opted_in=1 when opt-in annotation is set, missing_dependency stays 1", func() {
 		By("setting NodeHealthCheck opt-in annotation on HCO")
-		reconcileStart := time.Now()
 		setAnnotation(hcoGVK, hcoName, operatorNamespace, nhcAnnot, "true")
 		touchHCO()
-		waitForReconcileSucceeded(reconcileStart)
 
 		Eventually(func() float64 {
 			return findMetricValue("kubevirt_autopilot_dependency_opted_in", nhcDepLabels)
@@ -217,9 +217,7 @@ var _ = Describe("Dependency Opt-In Metric Tests", Ordered, func() {
 		nhcInstalledByTest = true
 		installCRDFromFile(nhcCRDFile)
 		waitForCRDEstablished(nhcCRDName)
-		reconcileStart := time.Now()
 		touchHCO()
-		waitForReconcileSucceeded(reconcileStart)
 
 		Eventually(func() float64 {
 			return findMetricValue("kubevirt_autopilot_missing_dependency", nhcDepLabels)
